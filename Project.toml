@@ -2,7 +2,7 @@
 name = "FirmwareAudit"
 uuid = "01a11d29-d88f-83f4-a10e-468e4f4e9669"
 authors = ["Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>"]
-version = "0.1.1"
+version = "0.1.2"
 license = "MPL-2.0"
 
 [deps]
