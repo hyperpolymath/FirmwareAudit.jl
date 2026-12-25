@@ -10,6 +10,9 @@ SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
 
 [compat]
+Dates = "1"
+SHA = "0.7, 1"
+Test = "1"
 julia = "1.10"
 
 [extras]

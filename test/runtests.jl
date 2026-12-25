@@ -97,6 +97,78 @@ using Dates
         @test vulns isa Vector{String}
     end
 
+    # ── Header parsing ─────────────────────────────────────────────────
+    @testset "parse_firmware_header formats" begin
+        pad(magic) = vcat(Vector{UInt8}(magic), zeros(UInt8, 100))
+        @test parse_firmware_header(pad("_FVH")).format === :uefi
+        @test parse_firmware_header(pad("ANDROID!")).format === :android_boot
+        @test parse_firmware_header(pad("LBIO")).format === :coreboot
+        @test parse_firmware_header(pad("\$FPT")).format === :intel_me
+        @test parse_firmware_header(pad("\x7fELF")).format === :elf
+        @test parse_firmware_header(zeros(UInt8, 100)).format === :unknown
+        @test parse_firmware_header(UInt8[0x01]).format === :unknown
+
+        # A real UEFI volume carries _FVH at byte offset 40, not at the start.
+        volume = vcat(zeros(UInt8, 40), Vector{UInt8}("_FVH"), zeros(UInt8, 60))
+        @test parse_firmware_header(volume).format === :uefi
+    end
+
+    @testset "parse_firmware_header U-Boot fields" begin
+        data = zeros(UInt8, 128)
+        data[1:4] = [0x27, 0x05, 0x19, 0x56]
+        data[13:16] = [0x00, 0x00, 0x10, 0x00]   # data size
+        data[21:24] = [0x80, 0x00, 0x80, 0x00]   # entry point
+        data[33:38] = Vector{UInt8}("kernel")
+        header = parse_firmware_header(data)
+        @test header isa FirmwareHeader
+        @test header.format === :uboot
+        @test header.header_size == 64
+        @test header.image_size == 0x1000
+        @test header.entry_point == 0x80008000
+        @test occursin("'kernel'", header.description)
+    end
+
+    # ── Entropy analysis ───────────────────────────────────────────────
+    @testset "analyse_entropy" begin
+        uniform = repeat(collect(0x00:0xff), 16)      # exactly 8 bits/byte
+        profile = analyse_entropy(vcat(zeros(UInt8, 4096), uniform))
+        @test profile isa EntropyProfile
+        @test profile.block_entropies ≈ [0.0, 8.0]
+        @test profile.low_entropy_regions == [1:4096]
+        @test profile.high_entropy_regions == [4097:8192]
+        @test analyse_entropy(repeat(UInt8[0, 1], 50)).overall_entropy ≈ 1.0
+        @test analyse_entropy(UInt8[]).overall_entropy == 0.0
+    end
+
+    # ── String extraction ──────────────────────────────────────────────
+    @testset "extract_strings" begin
+        data = vcat(UInt8[0x00], Vector{UInt8}("firmware"), UInt8[0x00],
+                    Vector{UInt8}("abc"), UInt8[0xff], Vector{UInt8}("trailing"))
+        @test extract_strings(data) == ["firmware", "trailing"]
+        @test extract_strings(data; min_length=3) == ["firmware", "abc", "trailing"]
+        @test isempty(extract_strings(UInt8[]))
+    end
+
+    @testset "audit_firmware reports findings" begin
+        tmpfile = tempname()
+        write(tmpfile, vcat(Vector{UInt8}("ANDROID!"), zeros(UInt8, 8192),
+                            Vector{UInt8}("password=hunter2"), zeros(UInt8, 16)))
+        result = audit_firmware(tmpfile; vendor="Intel")
+        @test any(f -> occursin("Hardcoded password", f), result.findings)
+        @test any(f -> occursin("android_boot", f), result.findings)
+        @test any(f -> occursin("low-entropy region", f), result.findings)
+        for cve in list_known_vulnerabilities("intel")
+            @test any(f -> occursin(cve, f), result.findings)
+        end
+        rm(tmpfile)
+    end
+
+    @testset "list_known_vulnerabilities lookup" begin
+        @test !isempty(list_known_vulnerabilities("intel"))
+        @test list_known_vulnerabilities(" INTEL ") == list_known_vulnerabilities("intel")
+        @test isempty(list_known_vulnerabilities("no-such-vendor"))
+    end
+
     # ── Point-to-point integration ─────────────────────────────────────
     @testset "Point-to-point: audit → verify round-trip" begin
         tmpfile = tempname()
