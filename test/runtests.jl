@@ -163,7 +163,37 @@ using Dates
         rm(tmpfile)
     end
 
+    @testset "audit_firmware matches real version banners" begin
+        function severities(text)
+            tmpfile = tempname()
+            write(tmpfile, vcat(fill(0xff, 300), Vector{UInt8}(text), zeros(UInt8, 4)))
+            findings = audit_firmware(tmpfile).findings
+            rm(tmpfile)
+            return filter(f -> occursin(r"^(CRITICAL|HIGH|MEDIUM):", f), findings)
+        end
+        for (text, expected) in [
+            "BusyBox v1.21.1 (2013-07-08)" => "Outdated BusyBox",
+            "OpenSSL 1.0.2k  26 Jan 2017" => "OpenSSL 1.0.x",
+            "OpenSSL 0.9.8zg 11 Jun 2015" => "OpenSSL 0.x",
+            "openssl 1.0.2" => "OpenSSL 1.0.x",
+            "SSH-2.0-dropbear_0.52" => "Outdated SSH",
+            "Dropbear sshd v0.52" => "Outdated SSH",
+            "libcurl/6.5" => "Outdated curl",
+            "Password=hunter2" => "Hardcoded password",
+            "API_KEY=abcdef" => "Hardcoded API/secret key",
+        ]
+            found = severities(text)
+            @test length(found) == 1 && occursin(expected, only(found))
+        end
+        for text in ["OpenSSH_10.0p2", "OpenSSH_9.0", "SSH-2.0-dropbear_2024.86",
+                     "OpenSSL 3.0.13", "BusyBox v1.36.1", "libcurl/8.5.0"]
+            @test isempty(severities(text))
+        end
+    end
+
     @testset "list_known_vulnerabilities lookup" begin
+        # CVE-2023-44487 is the HTTP/2 rapid reset flaw, not a Broadcom one.
+        @test !any(contains("CVE-2023-44487"), list_known_vulnerabilities("broadcom"))
         @test !isempty(list_known_vulnerabilities("intel"))
         @test list_known_vulnerabilities(" INTEL ") == list_known_vulnerabilities("intel")
         @test isempty(list_known_vulnerabilities("no-such-vendor"))
