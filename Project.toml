@@ -2,7 +2,7 @@
 name = "FirmwareAudit"
 uuid = "01a11d29-d88f-83f4-a10e-468e4f4e9669"
 authors = ["Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>"]
-version = "0.1.1"
+version = "0.1.2"
 license = "MPL-2.0"
 
 [deps]
@@ -10,6 +10,9 @@ SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
 
 [compat]
+Dates = "1"
+SHA = "0.7, 1"
+Test = "1"
 julia = "1.10"
 
 [extras]

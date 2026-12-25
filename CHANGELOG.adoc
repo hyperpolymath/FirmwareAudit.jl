@@ -1,0 +1,10 @@
+= Changelog
+
+== 0.1.2
+
+* Corrected seven descriptions in the built-in CVE list, and replaced
+  CVE-2023-44487 (an HTTP/2 flaw) with CVE-2017-9417 for Broadcom.
+* Version and credential patterns ignore case, so an audit can report more
+  findings than 0.1.1 did on the same image.
+* The outdated SSH pattern matches only 0.x versions.
+* Added compat bounds for `SHA` and `Dates`.
