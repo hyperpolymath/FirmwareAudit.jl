@@ -15,6 +15,33 @@ using Pkg
 Pkg.add(url="https://github.com/hyperpolymath/FirmwareAudit.jl")
 ----
 
+== Usage
+
+[source,julia]
+----
+using FirmwareAudit
+
+# A small stand-in image; use the path of a real firmware file instead.
+path = tempname()
+write(path, vcat(Vector{UInt8}("ANDROID!"), zeros(UInt8, 8192),
+                 Vector{UInt8}("password=hunter2"), zeros(UInt8, 16)))
+
+result = audit_firmware(path; vendor="intel", version="1.0.0")
+foreach(println, result.findings)
+
+verify_hash(result.image, result.image.hash)   # true
+
+data = read(path)
+parse_firmware_header(data).format             # :android_boot
+analyse_entropy(data).overall_entropy          # bits per byte, 0.0 to 8.0
+extract_strings(data)                          # printable runs of 6 or more bytes
+list_known_vulnerabilities("qualcomm")         # from the small built-in sample list
+----
+
+The CVE list is a small built-in sample matched on vendor name only. It does
+not show that a given image is affected, and it is not a substitute for a
+lookup in the NVD.
+
 == License
 
 MPL-2.0 (MPL-2.0 fallback in Project.toml for Julia ecosystem
