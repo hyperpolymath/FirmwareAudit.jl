@@ -116,44 +116,46 @@ const FIRMWARE_SIGNATURES = Dict{Vector{UInt8}, Symbol}(
     UInt8[0x7F, 0x45, 0x4C, 0x46] => :elf,
 )
 
-# Known vulnerability patterns in firmware strings
+# Known vulnerability patterns in firmware strings. Version banners and
+# assignments ignore case: real images carry "OpenSSL 1.0.2k", "BusyBox v1.21.1".
 const VULN_STRING_PATTERNS = [
-    (r"password\s*=\s*\S+", "CRITICAL: Hardcoded password found"),
-    (r"(api[_-]?key|secret[_-]?key)\s*=\s*\S+", "CRITICAL: Hardcoded API/secret key"),
+    (r"password\s*=\s*\S+"i, "CRITICAL: Hardcoded password found"),
+    (r"(api[_-]?key|secret[_-]?key)\s*=\s*\S+"i, "CRITICAL: Hardcoded API/secret key"),
     (r"BEGIN (RSA |DSA |EC )?PRIVATE KEY", "CRITICAL: Embedded private key"),
-    (r"telnet(d|_server)", "HIGH: Telnet daemon present (unencrypted protocol)"),
-    (r"(dropbear|openssh).*0\.[0-9]", "HIGH: Outdated SSH implementation"),
-    (r"busybox\s+v?1\.[012][0-9]\.", "MEDIUM: Outdated BusyBox version"),
-    (r"openssl[/ ]0\.", "HIGH: OpenSSL 0.x (known vulnerabilities)"),
-    (r"openssl[/ ]1\.0\.", "MEDIUM: OpenSSL 1.0.x (deprecated)"),
-    (r"curl[/ ][0-6]\.", "MEDIUM: Outdated curl version"),
-    (r"debug_?mode\s*=\s*(1|true|on)", "HIGH: Debug mode enabled in production"),
+    (r"telnet(d|_server)"i, "HIGH: Telnet daemon present (unencrypted protocol)"),
+    (r"(dropbear|openssh)\D*0\.[0-9]"i, "HIGH: Outdated SSH implementation"),
+    (r"busybox\s+v?1\.[012][0-9]\."i, "MEDIUM: Outdated BusyBox version"),
+    (r"openssl[/ ]0\."i, "HIGH: OpenSSL 0.x (known vulnerabilities)"),
+    (r"openssl[/ ]1\.0\."i, "MEDIUM: OpenSSL 1.0.x (deprecated)"),
+    (r"curl[/ ][0-6]\."i, "MEDIUM: Outdated curl version"),
+    (r"debug_?mode\s*=\s*(1|true|on)"i, "HIGH: Debug mode enabled in production"),
     (r"root:[\$\w]", "MEDIUM: Root password hash in image"),
     (r"JTAG|jtag_enable", "MEDIUM: JTAG debug interface references"),
 ]
 
-# Known vendor CVEs (sample database - in production this would query NVD)
+# Known vendor CVEs (a small sample, not a full database). Each
+# description follows the CVE Program record for that identifier.
 const VENDOR_CVES = Dict{String, Vector{String}}(
     "qualcomm" => [
-        "CVE-2023-33107 (Adreno GPU use-after-free)",
-        "CVE-2023-33063 (DSP service memory corruption)",
-        "CVE-2024-21473 (WLAN firmware buffer overflow)",
+        "CVE-2023-33107 (Graphics Linux integer overflow, memory corruption)",
+        "CVE-2023-33063 (DSP Services use-after-free)",
+        "CVE-2024-21473 (WIN SON improper input validation, memory corruption)",
     ],
     "mediatek" => [
-        "CVE-2023-32837 (modem memory corruption)",
-        "CVE-2024-20069 (baseband RCE)",
+        "CVE-2023-32837 (video out-of-bounds write, privilege escalation)",
+        "CVE-2024-20069 (modem VoWiFi IKE algorithm downgrade, information disclosure)",
     ],
     "intel" => [
-        "CVE-2023-22655 (BIOS privilege escalation)",
+        "CVE-2023-22655 (Xeon SGX/TDX protection failure, privilege escalation)",
         "CVE-2023-28746 (Register File Data Sampling / RFDS)",
-        "CVE-2024-21801 (UEFI firmware race condition)",
+        "CVE-2024-21801 (TDX module control flow flaw, denial of service)",
     ],
     "amd" => [
         "CVE-2023-20569 (Inception / Return Address Predictor)",
         "CVE-2023-20592 (INVD instruction data leak)",
     ],
     "broadcom" => [
-        "CVE-2023-44487 (WiFi firmware stack overflow)",
+        "CVE-2017-9417 (Broadpwn: BCM43xx Wi-Fi remote code execution)",
     ],
     "uefi" => [
         "CVE-2024-0762 (Phoenix SecureCore UEFI buffer overflow)",
